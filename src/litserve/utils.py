@@ -125,6 +125,8 @@ def wrap_litserve_start(server: "LitServer", worker_monitor: bool = False):
         server.mcp_server = None
 
     try:
+        # Match LitServer.run(): do not expose the test client until an inference worker is ready.
+        server.verify_worker_status()
         yield server
     finally:
         server._shutdown_event.set()
