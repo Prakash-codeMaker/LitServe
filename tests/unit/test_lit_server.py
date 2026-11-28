@@ -322,6 +322,22 @@ def test_server_run_windows(mock_uvicorn, mock_manager):
     assert actual[0][4] == "thread", "Windows only supports thread mode"
 
 
+def test_wrap_litserve_start_waits_for_slow_worker_setup():
+    class SlowSetupAPI(SimpleLitAPI):
+        def setup(self, device):
+            time.sleep(0.25)
+            super().setup(device)
+
+    server = LitServer(SlowSetupAPI(), accelerator="cpu", devices=1, timeout=10)
+
+    with wrap_litserve_start(server):
+        assert any(status == WorkerSetupStatus.READY for status in server.workers_setup_status.values())
+        with TestClient(server.app) as client:
+            response = client.post("/predict", json={"input": 4.0}, timeout=10)
+
+        assert response.status_code == 200
+
+
 def test_server_terminate():
     server = LitServer(SimpleLitAPI())
     server.verify_worker_status = MagicMock()
